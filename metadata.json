@@ -1,0 +1,6 @@
+{
+  "name": "Dastras - Tajikistan Local Services",
+  "description": "Telegram-first local services marketplace for Tajikistan (TaskRabbit-style customer platform)",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,238 @@
+// Prisma Schema for Dastras (Tajikistan Local Services Marketplace)
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  SEARCHING
+  MATCHED
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id             String           @id @default(cuid())
+  telegramUserId BigInt?          @unique
+  firstName      String
+  lastName       String?
+  username       String?
+  phone          String?
+  photoUrl       String?
+  role           Role             @default(USER)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  profile        UserProfile?
+  addresses      Address[]
+  requests       ServiceRequest[]
+  reviews        Review[]
+  favorites      Favorite[]
+  notifications  Notification[]
+
+  @@index([telegramUserId])
+  @@index([role])
+}
+
+model UserProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio       String?
+  city      String   @default("Dushanbe")
+  district  String?
+  language  String   @default("en")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   // e.g., "Home", "Office", "Parents"
+  city      String
+  district  String?
+  street    String
+  house     String
+  apartment String?
+  notes     String?
+  latitude  Float?
+  longitude Float?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Category {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String
+  icon        String           // Lucide icon name
+  imageUrl    String?
+  isActive    Boolean          @default(true)
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  services    Service[]
+  requests    ServiceRequest[]
+
+  @@index([slug])
+  @@index([isActive])
+}
+
+model Service {
+  id          String           @id @default(cuid())
+  categoryId  String
+  category    Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  title       String
+  slug        String           @unique
+  description String
+  imageUrl    String?
+  isActive    Boolean          @default(true)
+  basePrice   Float            @default(0)
+  currency    String           @default("TJS")
+  rating      Float            @default(4.9)
+  reviewCount Int              @default(12)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requests    ServiceRequest[]
+  favorites   Favorite[]
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([isActive])
+}
+
+model ServiceRequest {
+  id            String         @id @default(cuid())
+  requestNumber Int            @default(autoincrement())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId    String
+  category      Category       @relation(fields: [categoryId], references: [id])
+  serviceId     String?
+  service       Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  
+  title         String
+  description   String
+  status        RequestStatus  @default(SUBMITTED)
+  
+  city          String
+  district      String?
+  street        String?
+  house         String?
+  apartment     String?
+  addressNotes  String?
+  latitude      Float?
+  longitude     Float?
+  
+  scheduledDate String?        // "ASAP" or YYYY-MM-DD
+  scheduledTime String?        // e.g. "Morning 09:00 - 12:00" or "14:30"
+  
+  budgetMin     Float?
+  budgetMax     Float?
+  currency      String         @default("TJS")
+  
+  contactName   String?
+  contactPhone  String?
+  
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  images        RequestImage[]
+  review        Review?
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([city])
+  @@index([createdAt])
+}
+
+model RequestImage {
+  id          String         @id @default(cuid())
+  requestId   String
+  request     ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  url         String
+  storagePath String?
+  mimeType    String?
+  size        Int?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([requestId])
+}
+
+model Review {
+  id        String         @id @default(cuid())
+  requestId String         @unique
+  request   ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int            // 1 to 5
+  comment   String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([requestId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, serviceId])
+  @@index([userId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    // "REQUEST_SUBMITTED", "STATUS_UPDATED", "MATCHED", "REVIEW_REMINDER"
+  title     String
+  body      String
+  readAt    DateTime?
+  requestId String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([readAt])
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  city      String
+  district  String?
+  name      String
+  latitude  Float
+  longitude Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([city])
+}
